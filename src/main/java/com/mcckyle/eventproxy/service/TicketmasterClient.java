@@ -2,7 +2,7 @@
 //
 //   Filename: TicketmasterClient.java
 //   Author: Kyle McColgan
-//   Date: 14 November 2026
+//   Date: 15 December 2026
 //   Description: This file contains networking functionality for Saint Louis Events.
 //
 //***************************************************************************************
@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -75,9 +75,9 @@ public class TicketmasterClient
 
             return response != null ? response : EMPTY_EVENTS_RESPONSE;
         }
-        catch (HttpClientErrorException ex)
+        catch (HttpStatusCodeException ex)
         {
-            HttpStatus status = ex.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS
+            HttpStatus status = ex.getStatusCode().value() == 429
                     ? HttpStatus.SERVICE_UNAVAILABLE
                     : HttpStatus.BAD_GATEWAY;
             throw new EventServiceException("Ticketmaster API returned an error: " + ex.getStatusCode(), status, ex);

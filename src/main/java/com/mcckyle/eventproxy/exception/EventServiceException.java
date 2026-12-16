@@ -2,7 +2,7 @@
 //
 //   Filename: EventServiceException.java
 //   Author: Kyle McColgan
-//   Date: 14 November 2026
+//   Date: 15 December 2026
 //   Description: This file contains custom exception prototypes for the Saint Louis Events Calendar.
 //
 //***************************************************************************************
@@ -19,7 +19,7 @@ public class EventServiceException extends RuntimeException
 
     public EventServiceException(String message)
     {
-        this(message, HttpStatus.BAD_GATEWAY, null);
+        this(message, HttpStatus.BAD_GATEWAY);
     }
 
     public EventServiceException(String message, Throwable cause)

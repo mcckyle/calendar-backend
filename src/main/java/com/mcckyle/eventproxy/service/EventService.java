@@ -2,7 +2,7 @@
 //
 //   Filename: EventService.java
 //   Author: Kyle McColgan
-//   Date: 14 November 2026
+//   Date: 15 December 2026
 //   Description: This file provides API functionality for Saint Louis Events.
 //
 //***************************************************************************************
@@ -33,6 +33,11 @@ public class EventService
         if (city == null || city.isBlank())
         {
             throw new EventServiceException("A city must be provided.", HttpStatus.BAD_REQUEST);
+        }
+
+        if (start == null || start.isBlank() || end == null || end.isBlank())
+        {
+            throw new EventServiceException("Both start and end dates must be provided.", HttpStatus.BAD_REQUEST);
         }
 
         final LocalDate startDate;
