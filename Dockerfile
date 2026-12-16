@@ -1,5 +1,5 @@
 # 1. Build stage using Gradle 8+ matching image to avoid redundant downloads.
-FROM gradle:8.14.6-jdk17 AS build
+FROM gradle:8.14.9-jdk17 AS build
 WORKDIR /app
 COPY . .
 
@@ -7,11 +7,14 @@ COPY . .
 RUN chmod +x ./gradlew
 
 # CRUCIAL FOR FREE TIER: Force the Gradle Daemon to stay low-memory and use the wrapper.
-RUN ./gradlew clean bootJar -x test --no-daemon -Dorg.gradle.jvmargs="-Xmx300m -XX:+UseSerialGC" && \
-    JAR_PATH=$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-plain.jar' -print -quit) && \
-    echo "Found JAR: $JAR_PATH" && \
-    test -n "$JAR_PATH" && \
-    cp "$JAR_PATH" /app/app.jar
+RUN ./gradlew bootJar \
+    -x test \
+    --no-daemon \
+    -Dorg.gradle.jvmargs="-Xmx300m -XX:+UseSerialGC" \
+    && JAR_PATH=$(find build/libs -maxdepth 1 -type f \
+        -name '*.jar' ! -name '*-plain.jar' -print -quit) \
+    && test -n "$JAR_PATH" \
+    && cp "$JAR_PATH" /app/app.jar
 
 # 2. Runtime stage
 FROM eclipse-temurin:17-jre-alpine

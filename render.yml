@@ -1,7 +1,7 @@
 services:
   - type: web
     name: event-proxy
-    env: java
+    env: docker
     plan: free
     branch: main
     dockerfilePath: ./Dockerfile

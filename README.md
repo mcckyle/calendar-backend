@@ -4,75 +4,81 @@
 
 # Saint Louis Events Backend
 
-A lightweight Spring Boot API that securely connects the Saint Louis Events frontend to the Ticketmaster Discovery API.
+A lightweight Spring Boot service that securely connects Saint Louis Events to the Ticketmaster Discovery API.
 
-The service acts as a server-side event proxy, keeping the Ticketmaster API key out of the browser while providing a simple endpoint for retrieving events within a requested date range.
+The backend provides a dedicated event endpoint, protects the Ticketmaster API key, caches upstream responses, and centralizes external API error handling.
 
-## Overview
-
-The backend sits between the React calendar and Ticketmaster:
+## Architecture
 
 ```text
-Saint Louis Events
-       │
-       │ GET /api/events
-       ▼
-┌──────────────────┐
-│  Spring Boot API │
-│                  │
-│  Event Service   │
-│       │          │
-│       ▼          │
-│ Ticketmaster     │
-│ Client           │
-│       │          │
-│       ▼          │
-│ Caffeine Cache   │
-└────────┬─────────┘
-         │
-         ▼
- Ticketmaster API
+┌─────────────────────────┐
+│   Saint Louis Events    │
+│      React / Vite       │
+└────────────┬────────────┘
+             │
+             │ GET /api/events
+             ▼
+    ┌─────────────────────┐
+    │  Spring Boot API    │
+    │                     │
+    │   Event Service     │
+    │         │           │
+    │         ▼           │
+    │ Ticketmaster Client │
+    │         │           │
+    │         ▼           │
+    │   Caffeine Cache    │
+    └────────┬────────────┘
+             │
+             ▼
+┌────────────────────────────┐
+│   Ticketmaster Discovery   │
+│            API             │
+└────────────────────────────┘
  ```
 
-This architecture provides a single backend boundary for external API communication while allowing the frontend to consume a purpose-built endpoint.
+The service provides a clear boundary between the frontend and external event data, keeping
+API credentials server-side.
 
 ## Features
 
-- **Ticketmaster proxy** - Retrieves event data without exposing the API key to clients.
-- **REST API** - Provides a simple `/api/events` endpoint for the calendar.
+- **Ticketmaster integration** - Retrieve event data through the Discovery API.
+- **REST endpoint** - Provides a focused `/api/events` endpoint for the frontend.
 - **Response caching** - Uses Caffeine to reduce repeated Ticketmaster requests.
-- **Centralized event handling** - Converts upstream failures into consistent API responses.
-- **Environment-based secrets** - Keeps the Ticketmaster API key outside source control.
-- **Docker support** - Includes a production-oriented container configuration.
-- **Render deployment** - Includes infrastructure configuration for deployment on Render.
+- **Centralized error handling** - Translate upstream failures into consistent application responses.
+- **Environment-based configuration** - Keeps API credentials outside source control.
+- **Docker support** - Build and run the service in a container.
+- **Render deployment** - Includes deployment configuration through `render.yml`.
 
 ## Technology
 
-| Component | Technology |
+| Area | Technology |
 | --- | --- |
 | Language | Java 17 |
 | Framework | Spring Boot 3.x |
 | HTTP client | Spring `RestTemplate` |
-| Caching | Spring Cache + Caffeine |
+| Caching | Spring Cache and Caffeine |
 | Build system | Gradle |
 | Containerization | Docker |
 | Deployment | Render |
 
-## API
+## API Reference
 
-### Get Events
+### Retrieve Events
 
 ```http
 GET /api/events
 ```
 
+Returns events for the requested city and date range.
+
 #### Query Parameters
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
-| `city` | City used for the event search | `Saint Louis` |
-| `start` | Beginning date in `YYYY-MM-DD` format | `2026-08-03` |
-| `end` | Ending date in `YYYY-MM-DD` format | `2026-08-09` |
+| `city` | City to search for events | `Saint Louis` |
+| `start` | Inclusive starting date (YYYY-MM-DD) | `2026-08-03` |
+| `end` | Ending date (YYYY-MM-DD)| `2026-08-09` |
 
 Example request:
 
@@ -80,64 +86,64 @@ Example request:
 GET /api/events?city=Saint%20Louis&start=2026-08-03&end=2026-08-09
 ```
 
-The response contains the event data returned by the Ticketmaster Discovery API.
-
+The response contains event data returned by the Ticketmaster Discovery API.
 
 ## Configuration
 
 The application requires a Ticketmaster API key.
 
-Set the key as an environment variable:
+Set the following environment variable:
 
 ```text
 TICKETMASTER_API_KEY=your_api_key_here
 ```
 
-The application maps this environment variable through its configuration:
+The application reads the value through its configuration:
 
 ```properties
 ticketmaster.api.key=${TICKETMASTER_API_KEY}
 ```
 
-Never commit an actual API key to source control.
+Never commit an actual API key or other credentials to source control.
 
 ## Caching
 
-Ticketmaster responses are cached using Caffeine.
+Ticketmaster responses are cached using Spring Cache and Caffeine.
 
-The current cache configuration:
+| Setting | Value |
+| --- | --- |
+| Cache name | events|
+| Maximum entries | 250|
+| Expiration | 10 minutes after write|
 
-- Cache name: `events`
-- Maximum entries: `250`
-- Expiration: `10 minutes` after write
-
-Cache keys include the requested city and date range:
+Cache keys are based on the requested city and date range:
 
 ```bash
 city_start_end
 ```
 
-For example:
+Example:
 
 ```bash
 Saint Louis_2026-08-03_2026-08-09
 ````
 
-This prevents repeated requests for the same event range from unnecessarily reaching Ticketmaster.
+This reduces unnecessary requests when the same event range is requested repeatedly.
 
 ## Error Handling
 
-Upstream API failures are translated into application-level exceptions and handled centrally.
+The backend handles upstream and application errors centrally.
 
-The API distinguishes between:
+Supported error categories include:
 - Ticketmaster client errors
 - Ticketmaster server errors
-- Connection failures
+- Connection and timeout failures
 - Unexpected application errors
 
-Responses include a timestamp and an appropriate HTTP status.
+Error responses include a timestamp and an appropriate HTTP status, allowing the frontend to
+handle failed requests consistently.
 
-For example, an upstream Ticketmaster failure returns:
+Example response:
 
 ```bash
 {
@@ -146,16 +152,23 @@ For example, an upstream Ticketmaster failure returns:
 }
 ````
 
-## Running Locally
+## Getting Started
 
-Clone the repository.
+### Prerequisites
+
+- Java 17
+- Docker (optional)
+
+### Installation
+
+Clone the repository:
 
 ```bash
 git clone https://github.com/mcckyle/calendar-backend.git
 cd calendar-backend
 ```
 
-Start the application.
+Start the application using the Gradle wrapper:
 
 ```bash
 ./gradlew bootRun
@@ -167,15 +180,17 @@ The API will be available at
 http://localhost:8080
 ```
 
-Test the events endpoint:
+### Test the Endpoint:
 
 ```text
 http://localhost:8080/api/events?city=Saint%20Louis&start=2026-08-03&end=2026-08-09
 ```
 
+Make sure TICKETMASTER_API_KEY is configured before starting the application.
+
 ## Docker
 
-Build the image:
+Build the container image:
 
 ```bash
 docker build -t calendar-backend .
@@ -190,7 +205,7 @@ docker run \
   calendar-backend
 ```
 
-The API will then be available at:
+The API will be available at:
 
 ```bash
 http://localhost:8080
@@ -200,13 +215,14 @@ http://localhost:8080
 
 The repository includes a `render.yml` configuration for deployment on Render.
 
-The deployment requires:
+Configure the following environment variable in the deployment environment:
 
 ```text
 TICKETMASTER_API_KEY
 ```
 
-The API key should be configured as a secret environment variable in the deployment environment rather than committed to the repository.
+Store the API key as a secret environment variable. Do not include it in the repository or
+container image.
 
 ## Project Structure
 
@@ -235,29 +251,18 @@ calendar-backend/
 
 ## Frontend
 
-The backend powers the React frontend:
+This service powers the **Saint Louis Events** React application:
 
-**Saint Louis Events**
+- **Frontend repository**: [mcckyle/the-calendar](https://github.com/mcckyle/the-calendar)
+- **Live application**: [mcckyle.github.io/the-calendar](https://mcckyle.github.io/the-calendar/)
+- 
+## Development Principles
 
-https://github.com/mcckyle/the-calendar
+The backend intentionally maintains a small public API.
 
-Live application:
-
-https://mcckyle.github.io/the-calendar/
-
-## Development Notes
-
-The backend intentionally keeps its public API small.
-
-The frontend only needs to request events for a city and date range, while the backend handles:
-
-1. External API communication.
-2. API-key protection.
-3. Response caching.
-4. Error translation.
-5. Deployment configuration.
-
-This separation keeps the frontend lightweight while providing a clear boundary around external service access.
+It handles external communication, credential protection, response caching, error translation,
+and deployment configuration while allowing the frontend to remain focused on the calendar
+experience.
 
 ## License
 
